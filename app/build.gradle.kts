@@ -6,8 +6,8 @@ plugins {
 }
 
 // Versão em um lugar só: usada no app e no nome do arquivo gerado.
-val versaoApp = "1.9.8"
-val versaoCodigo = 57
+val versaoApp = "1.9.9"
+val versaoCodigo = 58
 
 android {
     namespace = "com.bgcontrol.plus"

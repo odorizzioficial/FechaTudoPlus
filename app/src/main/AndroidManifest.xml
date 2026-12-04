@@ -3,6 +3,27 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Necessária para listar os aplicativos instalados pelo usuário -->
+    <!-- Vibração curta ao tocar em botões e cartões (pode ser desligada em Aparência). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Só para procurar e baixar atualizações no GitHub. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Limpeza Geral: ler e apagar mídias do WhatsApp e APKs baixados.
+         Android 11+: acesso a todos os arquivos (concedido pelo Shizuku ou pelo
+         usuário). Android 8–10: ler/gravar o armazenamento. -->
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29"
+        tools:ignore="ScopedStorage" />
+    <!-- Botão "Instalar" nos APKs encontrados. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 
@@ -41,6 +62,7 @@
 
     <application
         android:name=".BgControlApp"
+        android:requestLegacyExternalStorage="true"
         android:allowBackup="false"
         android:fullBackupOnly="false"
         android:icon="@mipmap/ic_launcher"
@@ -92,6 +114,21 @@
                 android:value="Mantém a notificação de ação rápida e a bolha flutuante do usuário" />
         </service>
 
+        <!-- Limpeza de cache dos apps selecionados: toca em "Limpar cache" na
+             tela de armazenamento de cada app. Só fica ligado durante a limpeza. -->
+        <service
+            android:name=".cache.CacheAccessibilityService"
+            android:exported="true"
+            android:label="@string/cache_accessibility_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/cache_accessibility_service" />
+        </service>
+
         <!-- Bloco das Configurações Rápidas (Android 7+) -->
         <service
             android:name=".qs.CloseAllTileService"
@@ -137,6 +174,17 @@
             </intent-filter>
         </receiver>
 
+        <!-- Abre fotos, PDFs, documentos e APKs da Limpeza Geral em outros apps. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
             android:authorities="${applicationId}.shizuku"
@@ -144,5 +192,17 @@
             android:exported="true"
             android:multiprocess="false"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+        <!-- Atualização dentro do app: resultado da instalação e "atualizado". -->
+        <receiver
+            android:name=".update.UpdateInstallReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".update.AppUpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
     </application>
 </manifest>

@@ -53,6 +53,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bgcontrol.plus.R
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.ViewInAr
+import com.bgcontrol.plus.ui.components.NeonIllustration
+import com.bgcontrol.plus.ui.components.isNeonLayout
+import com.bgcontrol.plus.ui.theme.Neon
 import com.bgcontrol.plus.data.entities.BlockedAppEntity
 import com.bgcontrol.plus.ui.components.AppIconWithBadge
 import com.bgcontrol.plus.ui.components.AppSecondaryLine
@@ -146,6 +151,7 @@ fun BlockedScreen(
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     StatCard(
+                        icon = Icons.Rounded.ViewInAr,
                         label = stringResource(R.string.total_blocked),
                         value = state.apps.size.toString(),
                         unit = null,
@@ -154,6 +160,7 @@ fun BlockedScreen(
                     )
                     val reclaimed = Formatters.memoryValue(state.totalReclaimedBytes)
                     StatCard(
+                        icon = Icons.Rounded.Memory,
                         label = stringResource(R.string.memory_reclaimed),
                         value = reclaimed?.first ?: stringResource(R.string.not_available),
                         unit = reclaimed?.second,
@@ -167,7 +174,8 @@ fun BlockedScreen(
                 item {
                     EmptyState(
                         title = stringResource(R.string.blocked_empty_title),
-                        description = stringResource(R.string.blocked_empty_description)
+                        description = stringResource(R.string.blocked_empty_description),
+                        illustration = NeonIllustration.BLOCKED
                     )
                 }
             }
@@ -245,10 +253,27 @@ private fun StatCard(
     value: String,
     unit: String?,
     valueColor: androidx.compose.ui.graphics.Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null
 ) {
+    // Neon: ícone à esquerda do número, como nos cartões de referência.
+    val neon = isNeonLayout()
     GlassCard(modifier = modifier) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+        if (neon && icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Neon.PurpleBright,
+                modifier = Modifier
+                    .padding(end = 12.dp)
+                    .size(30.dp)
+            )
+        }
+        Column {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
@@ -269,6 +294,7 @@ private fun StatCard(
                     )
                 }
             }
+        }
         }
     }
 }

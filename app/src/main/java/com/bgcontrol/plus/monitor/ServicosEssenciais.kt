@@ -11,6 +11,10 @@ import kotlinx.coroutines.flow.first
  * quanto pelo Cão de Guarda, que reage à tela ligando — os dois fazem
  * exatamente a mesma checagem, só que em momentos diferentes.
  */
+@Volatile
+private var ultimoAquecimento = 0L
+private const val AQUECER_A_CADA_MS = 60_000L
+
 suspend fun relancarServicosEssenciais(context: Context) {
     val app = context.applicationContext as BgControlApp
 
@@ -32,7 +36,11 @@ suspend fun relancarServicosEssenciais(context: Context) {
     // tentativas falhando logo depois de desbloquear a tela. Rodar um
     // comando bem leve aqui, de antemão, faz esse vínculo já estar pronto
     // quando for realmente preciso.
-    if (app.container.shizukuManager.isReady) {
+    // Só a cada minuto: abrir um processo de shell a cada volta do laço
+    // esquentava o aparelho à toa, e o vínculo continua aquecido entre elas.
+    val agora = android.os.SystemClock.elapsedRealtime()
+    if (app.container.shizukuManager.isReady && agora - ultimoAquecimento > AQUECER_A_CADA_MS) {
+        ultimoAquecimento = agora
         app.container.appMonitor.execPrivileged("true")
     }
 

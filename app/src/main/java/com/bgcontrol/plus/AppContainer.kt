@@ -3,6 +3,8 @@ package com.bgcontrol.plus
 import android.content.Context
 import com.bgcontrol.plus.data.database.AppDatabase
 import com.bgcontrol.plus.data.repository.AppListRepository
+import com.bgcontrol.plus.data.repository.CacheRepository
+import com.bgcontrol.plus.data.repository.CleanupRepository
 import com.bgcontrol.plus.data.repository.ScheduleRepository
 import com.bgcontrol.plus.monitor.AppMonitor
 import com.bgcontrol.plus.preferences.SettingsRepository
@@ -26,4 +28,8 @@ class AppContainer(context: Context) {
     val shizukuManager = ShizukuManager(context)
 
     val appMonitor = AppMonitor(context, shizukuManager)
+
+    val cacheRepository = CacheRepository(context, shizukuManager, settingsRepository)
+
+    val cleanupRepository = CleanupRepository(context, shizukuManager)
 }

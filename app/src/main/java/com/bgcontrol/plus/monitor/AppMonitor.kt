@@ -275,6 +275,8 @@ class AppMonitor(
      *    são liberações de "appops" — o mesmo mecanismo usado pelo Android
      *    para controlar esse tipo de acesso especial. `appops set` também
      *    funciona com privilégio de shell.
+     *  - Arquivos: `appops set MANAGE_EXTERNAL_STORAGE allow` (Android 11+)
+     *    ou `pm grant` de leitura/escrita do armazenamento (até o 10).
      *  - Bateria: adiciona o próprio pacote à lista de exceções de
      *    otimização de bateria do sistema (`dumpsys deviceidle whitelist`).
      *
@@ -288,7 +290,14 @@ class AppMonitor(
             "pm grant $pacote android.permission.POST_NOTIFICATIONS",
             "appops set $pacote SYSTEM_ALERT_WINDOW allow",
             "appops set $pacote GET_USAGE_STATS allow",
-            "dumpsys deviceidle whitelist +$pacote"
+            "dumpsys deviceidle whitelist +$pacote",
+            // Acesso a todos os arquivos (aba Limpeza Geral).
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                "appops set $pacote MANAGE_EXTERNAL_STORAGE allow"
+            } else {
+                "pm grant $pacote android.permission.READ_EXTERNAL_STORAGE 2>/dev/null; " +
+                    "pm grant $pacote android.permission.WRITE_EXTERNAL_STORAGE"
+            }
         )
         shizuku.exec(comandos.joinToString(" 2>/dev/null; ") + " 2>/dev/null")
         return true

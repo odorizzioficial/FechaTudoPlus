@@ -1,5 +1,8 @@
 package com.bgcontrol.plus.ui.components
 
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -23,10 +26,23 @@ fun GlassCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val base = modifier
+    // Cartões tocáveis afundam e vibram de leve ao toque; os outros, não.
+    val toque = remember { MutableInteractionSource() }
+    val sensivel = if (onClick != null) modifier.pressFeel(toque, pressedScale = 0.98f) else modifier
+    val base = sensivel
         .fillMaxWidth()
         .glassSurface(shape = shape, tint = tint, alpha = alpha)
-    Column(modifier = if (onClick != null) base.clickable(onClick = onClick) else base) {
+    Column(
+        modifier = if (onClick != null) {
+            base.clickable(
+                interactionSource = toque,
+                indication = LocalIndication.current,
+                onClick = onClick
+            )
+        } else {
+            base
+        }
+    ) {
         content()
     }
 }

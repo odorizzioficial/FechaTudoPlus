@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Arquivos que a Limpeza Geral pode abrir em outros apps: todo o
+     armazenamento compartilhado (WhatsApp, Downloads, APKs...). -->
+<paths>
+    <external-path name="armazenamento" path="." />
+</paths>

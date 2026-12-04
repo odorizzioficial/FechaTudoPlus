@@ -1,6 +1,11 @@
 package com.bgcontrol.plus.ui.screens
 
 import android.content.Intent
+import androidx.activity.compose.BackHandler
+import com.bgcontrol.plus.ui.components.NeonIconBubble
+import com.bgcontrol.plus.ui.components.isNeonLayout
+import com.bgcontrol.plus.ui.theme.Neon
+import com.bgcontrol.plus.ui.components.rememberTapHaptic
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -25,6 +30,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PriorityHigh
@@ -73,6 +79,9 @@ import com.bgcontrol.plus.ui.components.StatusPill
 import com.bgcontrol.plus.ui.components.bottomBarContentPadding
 import com.bgcontrol.plus.viewmodel.AppViewModelFactories
 import com.bgcontrol.plus.viewmodel.SettingsViewModel
+import com.bgcontrol.plus.update.UpdateManager
+import com.bgcontrol.plus.update.UpdateNav
+import androidx.compose.material.icons.rounded.SystemUpdate
 
 @Composable
 fun SettingsScreen(
@@ -85,6 +94,18 @@ fun SettingsScreen(
     var aboutOpen by remember { mutableStateOf(false) }
     var tileManualDialog by remember { mutableStateOf(false) }
     var notificationsOpen by remember { mutableStateOf(false) }
+    var shortcutsOpen by remember { mutableStateOf(false) }
+    var updateOpen by remember { mutableStateOf(false) }
+    val atualizacao by UpdateManager.state.collectAsStateWithLifecycle()
+
+    // Toque na notificação de versão nova: abre direto a tela de atualização.
+    val abrirAtualizacao by UpdateNav.abrir.collectAsStateWithLifecycle()
+    LaunchedEffect(abrirAtualizacao) {
+        if (abrirAtualizacao) {
+            updateOpen = true
+            UpdateNav.abrir.value = false
+        }
+    }
 
     // Sem isto, voltar da tela do Android sobre bateria deixaria o "!" preso.
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -104,6 +125,18 @@ fun SettingsScreen(
             notificationsOpen = true
             QuickNav.consumir()
         }
+    }
+
+    // Voltar (botão ou gesto) fecha a subtela aberta, com a vibração de toque,
+    // em vez de sair do app.
+    val vibrarVoltar = rememberTapHaptic()
+    BackHandler(enabled = notificationsOpen || aboutOpen || appearanceOpen || shortcutsOpen || updateOpen) {
+        vibrarVoltar()
+        updateOpen = false
+        notificationsOpen = false
+        aboutOpen = false
+        appearanceOpen = false
+        shortcutsOpen = false
     }
 
     if (notificationsOpen) {
@@ -126,6 +159,21 @@ fun SettingsScreen(
         return
     }
 
+    if (shortcutsOpen) {
+        ShortcutsScreen(
+            cancelShortcut = state.settings.cancelShortcut,
+            onCancelShortcutChange = viewModel::setCancelShortcut,
+            onBack = { shortcutsOpen = false },
+            modifier = modifier
+        )
+        return
+    }
+
+    if (updateOpen) {
+        UpdateScreen(onBack = { updateOpen = false }, modifier = modifier)
+        return
+    }
+
     if (aboutOpen) {
         AboutScreen(
             versionName = state.versionName,
@@ -137,17 +185,27 @@ fun SettingsScreen(
 
     if (appearanceOpen) {
         AppearanceScreen(
+            layout = state.settings.appLayout,
+            onLayoutChange = viewModel::setAppLayout,
             themeMode = state.settings.themeMode,
             glassEnabled = state.settings.glassEnabled,
             glassIntensity = state.settings.glassIntensity,
             onThemeChange = viewModel::setThemeMode,
             onGlassChange = viewModel::setGlassEnabled,
             onGlassIntensityChange = viewModel::setGlassIntensity,
+            hapticsEnabled = state.settings.hapticsEnabled,
+            onHapticsChange = viewModel::setHapticsEnabled,
+            animationsEnabled = state.settings.layoutAnimations,
+            onAnimationsChange = viewModel::setLayoutAnimations,
             onBack = { appearanceOpen = false },
             modifier = modifier
         )
         return
     }
+
+    // Neon: cores das bolhas e o "Ativo" em verde, como nas telas de referência.
+    val neon = isNeonLayout()
+    val corAtivo = if (neon) Neon.Green else MaterialTheme.colorScheme.tertiaryContainer
 
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
@@ -171,7 +229,7 @@ fun SettingsScreen(
         item {
             SettingsCard(
                 icon = Icons.Rounded.Adb,
-                iconTint = MaterialTheme.colorScheme.secondary,
+                iconTint = if (neon) Neon.Purple else MaterialTheme.colorScheme.secondary,
                 title = stringResource(R.string.shizuku_status),
                 subtitle = when (state.shizukuState) {
                     ShizukuState.READY -> stringResource(R.string.shizuku_running)
@@ -185,7 +243,7 @@ fun SettingsScreen(
                     when (state.shizukuState) {
                         ShizukuState.READY -> StatusPill(
                             text = stringResource(R.string.status_active),
-                            color = MaterialTheme.colorScheme.tertiaryContainer
+                            color = corAtivo
                         )
                         ShizukuState.PERMISSION_REQUIRED -> StatusPill(
                             text = stringResource(R.string.status_waiting),
@@ -227,8 +285,12 @@ fun SettingsScreen(
         item {
             SettingsCard(
                 icon = Icons.Rounded.BatteryChargingFull,
-                iconTint = Palette.AccentSchedule.takeIf { LocalDarkTheme.current }
-                    ?: Palette.LightAccentSchedule,
+                iconTint = if (neon) {
+                    Neon.Green
+                } else {
+                    Palette.AccentSchedule.takeIf { LocalDarkTheme.current }
+                        ?: Palette.LightAccentSchedule
+                },
                 title = stringResource(R.string.battery_optimization),
                 subtitle = if (state.batteryOptimized) {
                     stringResource(R.string.battery_configured)
@@ -240,7 +302,7 @@ fun SettingsScreen(
                     if (state.batteryOptimized) {
                         StatusPill(
                             text = stringResource(R.string.status_active),
-                            color = MaterialTheme.colorScheme.tertiaryContainer
+                            color = corAtivo
                         )
                     } else {
                         AttentionIcon()
@@ -255,8 +317,12 @@ fun SettingsScreen(
         item {
             SettingsCard(
                 icon = Icons.Rounded.Shield,
-                iconTint = Palette.AccentSchedule.takeIf { LocalDarkTheme.current }
-                    ?: Palette.LightAccentSchedule,
+                iconTint = if (neon) {
+                    Neon.Yellow
+                } else {
+                    Palette.AccentSchedule.takeIf { LocalDarkTheme.current }
+                        ?: Palette.LightAccentSchedule
+                },
                 title = stringResource(R.string.watchdog_mode),
                 subtitle = stringResource(R.string.watchdog_mode_desc),
                 onClick = { viewModel.setWatchdogEnabled(!state.settings.watchdogEnabled) },
@@ -279,7 +345,7 @@ fun SettingsScreen(
         item {
             SettingsCard(
                 icon = Icons.Rounded.Notifications,
-                iconTint = AppTab.BLOCKED.accent(),
+                iconTint = if (neon) Neon.Pink else AppTab.BLOCKED.accent(),
                 title = stringResource(R.string.notifications_title),
                 subtitle = stringResource(R.string.notifications_subtitle),
                 onClick = { notificationsOpen = true },
@@ -302,12 +368,39 @@ fun SettingsScreen(
 
         item {
             SettingsCard(
+                icon = Icons.Rounded.Keyboard,
+                iconTint = AppTab.CACHE.accent(),
+                title = stringResource(R.string.shortcuts_title),
+                subtitle = stringResource(R.string.shortcuts_subtitle),
+                onClick = { shortcutsOpen = true },
+                trailing = { ChevronIcon() }
+            )
+        }
+
+        item {
+            SettingsCard(
                 icon = Icons.Rounded.Language,
                 iconTint = AppTab.RESTRICTED.accent(),
                 title = stringResource(R.string.language),
                 subtitle = "${state.settings.language.flag} ${state.settings.language.displayName}",
                 onClick = { languageDialog = true },
                 trailing = { ChevronIcon() }
+            )
+        }
+
+        item {
+            val nova = atualizacao.available
+            SettingsCard(
+                icon = Icons.Rounded.SystemUpdate,
+                iconTint = if (nova != null) Color(0xFFB98CFF) else AppTab.CLEANUP.accent(),
+                title = stringResource(R.string.update_title),
+                subtitle = if (nova != null) {
+                    stringResource(R.string.update_available, nova.version)
+                } else {
+                    stringResource(R.string.update_settings_subtitle)
+                },
+                onClick = { updateOpen = true },
+                trailing = { if (nova != null) AttentionIcon() else ChevronIcon() }
             )
         }
 
@@ -406,7 +499,9 @@ private fun SettingsCard(
                 .alpha(if (enabled) 1f else 0.45f),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
+            if (isNeonLayout()) {
+                NeonIconBubble(icon = icon, tint = iconTint)
+            } else Box(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)

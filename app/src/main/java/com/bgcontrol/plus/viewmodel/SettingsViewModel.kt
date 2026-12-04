@@ -37,7 +37,11 @@ data class SettingsUiState(
     val versionName: String = "1.0.0",
     val overlayAllowed: Boolean = false,
     /** False quando o Android está descartando as notificações do aplicativo. */
-    val notificationsAllowed: Boolean = true
+    val notificationsAllowed: Boolean = true,
+    /** Serviço de acessibilidade da limpeza de cache ligado pelo usuário. */
+    val accessibilityEnabled: Boolean = false,
+    /** Acesso a todos os arquivos (aba Limpeza Geral). */
+    val storageAccess: Boolean = false
 )
 
 class SettingsViewModel(
@@ -81,7 +85,9 @@ class SettingsViewModel(
             versionName = PackageUtils.appVersionName(context),
             overlayAllowed = Settings.canDrawOverlays(context),
             notificationsAllowed = NotificationManagerCompat.from(context)
-                .areNotificationsEnabled()
+                .areNotificationsEnabled(),
+            accessibilityEnabled = PackageUtils.isCacheAccessibilityEnabled(context),
+            storageAccess = temAcessoArquivos()
         )
     }
 
@@ -130,6 +136,22 @@ class SettingsViewModel(
     }
 
     /** Liga ou desliga o Modo Cão de Guarda. */
+    fun setLayoutAnimations(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setLayoutAnimations(enabled) }
+    }
+
+    fun setHapticsEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setHapticsEnabled(enabled) }
+    }
+
+    fun setAppLayout(layout: com.bgcontrol.plus.preferences.AppLayout) {
+        viewModelScope.launch { settingsRepository.setAppLayout(layout) }
+    }
+
+    fun setCancelShortcut(shortcut: com.bgcontrol.plus.preferences.CancelShortcut) {
+        viewModelScope.launch { settingsRepository.setCancelShortcut(shortcut) }
+    }
+
     fun setWatchdogEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setWatchdogEnabled(enabled) }
     }
@@ -187,6 +209,31 @@ class SettingsViewModel(
             }
         }
         onManual()
+    }
+
+    /**
+     * Abre a tela de acessibilidade para quem quer ligar o serviço de limpeza
+     * na mão (por exemplo, sem Shizuku). No Android 13+ abre direto o serviço.
+     */
+    fun openAccessibilitySettings() {
+        val context = getApplication<Application>()
+        val componente = android.content.ComponentName(
+            context, com.bgcontrol.plus.cache.CacheAccessibilityService::class.java
+        )
+        val direto = if (android.os.Build.VERSION.SDK_INT >= 33) {
+            // A constante existe no Android, mas não é pública no SDK; o texto
+            // da ação é o mesmo que as próprias Configurações usam.
+            Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
+                .putExtra(Intent.EXTRA_COMPONENT_NAME, componente.flattenToString())
+        } else {
+            null
+        }
+        val geral = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+        listOfNotNull(direto, geral).firstOrNull { intent ->
+            runCatching {
+                context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.isSuccess
+        }
     }
 
     fun openUsageAccessSettings() {
@@ -278,6 +325,24 @@ class SettingsViewModel(
     }
 
     /** Abre a tela oficial do Android para permitir a sobreposição. */
+    /**
+     * Acesso a todos os arquivos: com o Shizuku ativo é concedido na hora;
+     * sem ele, abre a tela do Android para o usuário permitir na mão.
+     */
+    fun requestStorageAccess() {
+        val context = getApplication<Application>()
+        viewModelScope.launch {
+            val repo = (context as com.bgcontrol.plus.BgControlApp).container.cleanupRepository
+            val ok = repo.shizukuReady() && repo.grantStorageAccessWithShizuku()
+            if (!ok) runCatching { context.startActivity(repo.storageAccessIntent()) }
+            refreshSystemState()
+        }
+    }
+
+    private fun temAcessoArquivos(): Boolean =
+        (getApplication<Application>() as com.bgcontrol.plus.BgControlApp)
+            .container.cleanupRepository.hasStorageAccess()
+
     fun requestOverlayPermission() {
         val context = getApplication<Application>()
         runCatching {

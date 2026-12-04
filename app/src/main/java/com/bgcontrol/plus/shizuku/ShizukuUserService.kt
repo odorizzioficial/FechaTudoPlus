@@ -1,6 +1,7 @@
 package com.bgcontrol.plus.shizuku
 
 import android.content.Context
+import android.os.ParcelFileDescriptor
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import kotlin.system.exitProcess
@@ -21,6 +22,17 @@ class ShizukuUserService : IUserService.Stub {
     override fun destroy() {
         // Encerra o processo shell criado pelo Shizuku quando o serviço é desvinculado.
         exitProcess(0)
+    }
+
+    /**
+     * Abre o arquivo só para leitura dentro deste processo (UID shell), que
+     * enxerga Android/data e obb, e devolve o descritor para o app — assim
+     * dá para gerar miniaturas sem copiar nada.
+     */
+    override fun openFile(path: String): ParcelFileDescriptor? = try {
+        ParcelFileDescriptor.open(java.io.File(path), ParcelFileDescriptor.MODE_READ_ONLY)
+    } catch (t: Throwable) {
+        null
     }
 
     override fun execute(command: String): String {

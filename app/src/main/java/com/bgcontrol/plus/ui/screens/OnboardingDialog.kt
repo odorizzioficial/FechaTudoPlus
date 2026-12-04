@@ -1,5 +1,10 @@
 package com.bgcontrol.plus.ui.screens
 
+import com.bgcontrol.plus.ui.theme.Palette
+import com.bgcontrol.plus.ui.theme.LocalDarkTheme
+import androidx.compose.foundation.border
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,12 +16,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.Adb
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -74,7 +81,12 @@ fun OnboardingDialog(
         containerColor = glassContainerColor(),
         title = { Text(stringResource(R.string.onboarding_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Rolável: com todos os passos, a lista passava da altura do
+            // diálogo em telas menores e os últimos itens ficavam inacessíveis.
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 Text(
                     text = stringResource(R.string.onboarding_message),
                     style = MaterialTheme.typography.bodyMedium,
@@ -107,6 +119,24 @@ fun OnboardingDialog(
                 }
                 Box(modifier = Modifier.padding(bottom = 4.dp))
 
+                // Shizuku primeiro e em destaque: ativado, ele concede sozinho
+                // quase todos os outros passos desta lista.
+                StepRow(
+                    icon = Icons.Rounded.Adb,
+                    label = stringResource(R.string.activate_shizuku),
+                    done = state.shizukuState == ShizukuState.READY,
+                    onClick = viewModel::activateShizuku,
+                    destaque = true
+                )
+
+                // Acesso a todos os arquivos, para a aba Limpeza Geral. Com o
+                // Shizuku ativo é concedido sozinho; sem ele, abre a tela do Android.
+                StepRow(
+                    icon = Icons.Rounded.Folder,
+                    label = stringResource(R.string.grant_storage_access),
+                    done = state.storageAccess,
+                    onClick = viewModel::requestStorageAccess
+                )
                 StepRow(
                     icon = Icons.Rounded.Visibility,
                     label = stringResource(R.string.grant_usage_access),
@@ -131,11 +161,17 @@ fun OnboardingDialog(
                     done = state.overlayAllowed,
                     onClick = viewModel::requestOverlayPermission
                 )
+                // Opcional: só para quem quer limpar o cache dos apps
+                // selecionados ligando a acessibilidade na mão. Com o Shizuku
+                // ativo, o app liga e desliga sozinho na hora da limpeza.
                 StepRow(
-                    icon = Icons.Rounded.Adb,
-                    label = stringResource(R.string.activate_shizuku),
-                    done = state.shizukuState == ShizukuState.READY,
-                    onClick = viewModel::activateShizuku
+                    icon = Icons.Rounded.AccessibilityNew,
+                    label = stringResource(R.string.grant_accessibility_optional),
+                    // Com o Shizuku ativo o app liga a acessibilidade sozinho na
+                    // hora de limpar, então o passo já conta como resolvido.
+                    done = state.accessibilityEnabled ||
+                        state.shizukuState == ShizukuState.READY,
+                    onClick = viewModel::openAccessibilitySettings
                 )
             }
         },
@@ -160,14 +196,26 @@ private fun StepRow(
     icon: ImageVector,
     label: String,
     done: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    destaque: Boolean = false
 ) {
+    val corDestaque = if (LocalDarkTheme.current) Palette.AccentSchedule else Palette.LightAccentSchedule
+    val realcar = destaque && !done
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
+            .then(
+                if (realcar) {
+                    Modifier
+                        .background(corDestaque.copy(alpha = 0.16f))
+                        .border(1.5.dp, corDestaque.copy(alpha = 0.75f), MaterialTheme.shapes.small)
+                } else {
+                    Modifier
+                }
+            )
             .clickable(enabled = !done, onClick = onClick)
-            .padding(vertical = 10.dp, horizontal = 4.dp),
+            .padding(vertical = 10.dp, horizontal = if (realcar) 10.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -175,10 +223,10 @@ private fun StepRow(
                 .size(34.dp)
                 .clip(CircleShape)
                 .background(
-                    if (done) {
-                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.16f)
-                    } else {
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                    when {
+                        done -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.16f)
+                        realcar -> corDestaque.copy(alpha = 0.22f)
+                        else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                     }
                 ),
             contentAlignment = Alignment.Center
@@ -186,10 +234,10 @@ private fun StepRow(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (done) {
-                    MaterialTheme.colorScheme.tertiaryContainer
-                } else {
-                    MaterialTheme.colorScheme.primary
+                tint = when {
+                    done -> MaterialTheme.colorScheme.tertiaryContainer
+                    realcar -> corDestaque
+                    else -> MaterialTheme.colorScheme.primary
                 },
                 modifier = Modifier.size(18.dp)
             )
@@ -202,8 +250,16 @@ private fun StepRow(
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = if (realcar) androidx.compose.ui.text.font.FontWeight.SemiBold else null
             )
+            if (realcar) {
+                Text(
+                    text = stringResource(R.string.onboarding_shizuku_first),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = corDestaque
+                )
+            }
             Text(
                 text = stringResource(
                     if (done) R.string.status_active else R.string.pending

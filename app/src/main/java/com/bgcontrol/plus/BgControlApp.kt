@@ -27,6 +27,8 @@ class BgControlApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        // Saber se o app está na frente (a confirmação da atualização depende disso).
+        registerActivityLifecycleCallbacks(com.bgcontrol.plus.update.AppForeground.callbacks)
         container.shizukuManager.register()
 
         // Inicia o serviço de persistência imediatamente, antes de qualquer

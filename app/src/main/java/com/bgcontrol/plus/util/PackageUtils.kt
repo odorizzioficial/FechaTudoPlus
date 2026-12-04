@@ -185,6 +185,20 @@ object PackageUtils {
         return mode == AppOpsManager.MODE_ALLOWED
     }
 
+    /** O serviço de acessibilidade da limpeza de cache está ligado? */
+    fun isCacheAccessibilityEnabled(context: Context): Boolean {
+        val lista = android.provider.Settings.Secure.getString(
+            context.contentResolver,
+            android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ) ?: return false
+        val nosso = android.content.ComponentName(
+            context, com.bgcontrol.plus.cache.CacheAccessibilityService::class.java
+        )
+        return lista.split(':').any {
+            android.content.ComponentName.unflattenFromString(it) == nosso
+        }
+    }
+
     fun isIgnoringBatteryOptimizations(context: Context): Boolean {
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         return pm.isIgnoringBatteryOptimizations(context.packageName)

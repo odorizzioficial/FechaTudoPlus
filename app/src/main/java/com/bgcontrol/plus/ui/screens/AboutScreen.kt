@@ -20,6 +20,11 @@ import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.BubbleChart
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.FolderDelete
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -150,6 +155,46 @@ fun AboutScreen(
                 tint = MaterialTheme.colorScheme.primary,
                 title = stringResource(R.string.about_mode_schedule_title),
                 body = stringResource(R.string.about_mode_schedule)
+            )
+        }
+        item {
+            AboutSection(
+                icon = Icons.Rounded.CleaningServices,
+                tint = Color(0xFF3FD6F5),
+                title = stringResource(R.string.about_cache_title),
+                body = stringResource(R.string.about_cache)
+            )
+        }
+        item {
+            AboutSection(
+                icon = Icons.Rounded.DeleteSweep,
+                tint = Color(0xFFFF9B7A),
+                title = stringResource(R.string.about_cleanup_title),
+                body = stringResource(R.string.about_cleanup)
+            )
+        }
+        item {
+            AboutSection(
+                icon = Icons.Rounded.FolderDelete,
+                tint = Color(0xFFC77DFF),
+                title = stringResource(R.string.about_cleanup_safe_title),
+                body = stringResource(R.string.about_cleanup_safe)
+            )
+        }
+        item {
+            AboutSection(
+                icon = Icons.Rounded.Palette,
+                tint = Color(0xFFB98CFF),
+                title = stringResource(R.string.about_layouts_title),
+                body = stringResource(R.string.about_layouts)
+            )
+        }
+        item {
+            AboutSection(
+                icon = Icons.Rounded.Keyboard,
+                tint = Color(0xFFFFC46B),
+                title = stringResource(R.string.about_shortcuts_title),
+                body = stringResource(R.string.about_shortcuts)
             )
         }
         item {

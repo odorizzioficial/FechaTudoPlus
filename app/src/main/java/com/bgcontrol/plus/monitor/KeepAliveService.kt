@@ -73,7 +73,14 @@ class KeepAliveService : Service() {
     private fun iniciarLaco() {
         laco?.cancel()
         laco = scope.launch {
+            val energia = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
             while (isActive) {
+                // Tela apagada: nada para vigiar (ligar a tela já relança tudo
+                // na hora pelo receptor), então o laço só cochila.
+                if (!energia.isInteractive) {
+                    delay(LACO_TELA_APAGADA_MS)
+                    continue
+                }
                 runCatching {
                     val app = applicationContext as BgControlApp
                     val ligado = app.container.settingsRepository.settings.first().watchdogEnabled
@@ -147,7 +154,9 @@ class KeepAliveService : Service() {
         private const val NOTIFICACAO_ID = 3001
 
         /** Ritmo do laço interno do Cão de Guarda enquanto o serviço está vivo. */
-        private const val LACO_MS = 3_000L
+        // Era 3 s; 10 s ainda pega qualquer serviço morto rápido e gasta bem menos.
+        private const val LACO_MS = 10_000L
+        private const val LACO_TELA_APAGADA_MS = 30_000L
 
         // A isenção de bateria (pedida no onboarding) livra o app do limite
         // que o Android normalmente impõe a alarmes exatos repetidos em

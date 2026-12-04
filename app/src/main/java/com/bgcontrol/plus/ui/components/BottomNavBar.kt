@@ -1,5 +1,7 @@
 package com.bgcontrol.plus.ui.components
 
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,6 +22,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Settings
@@ -38,7 +42,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bgcontrol.plus.R
 import com.bgcontrol.plus.ui.theme.Glass
+import com.bgcontrol.plus.ui.theme.LocalAppLayout
 import com.bgcontrol.plus.ui.theme.LocalDarkTheme
+import com.bgcontrol.plus.ui.theme.Modern
+import com.bgcontrol.plus.ui.theme.Neon
+import com.bgcontrol.plus.ui.theme.isNeon
+import com.bgcontrol.plus.ui.theme.isModern
 import com.bgcontrol.plus.ui.theme.Palette
 import com.bgcontrol.plus.ui.theme.glassSurface
 
@@ -51,6 +60,8 @@ enum class AppTab(val icon: ImageVector, val labelRes: Int) {
     RESTRICTED(Icons.Rounded.Shield, R.string.tab_restricted),
     BLOCKED(Icons.Rounded.Block, R.string.tab_blocked),
     FROZEN(Icons.Rounded.AcUnit, R.string.tab_frozen),
+    CACHE(Icons.Rounded.CleaningServices, R.string.tab_cache),
+    CLEANUP(Icons.Rounded.DeleteSweep, R.string.tab_cleanup),
     SCHEDULE(Icons.Rounded.Schedule, R.string.tab_schedule),
     SETTINGS(Icons.Rounded.Settings, R.string.tab_settings)
 }
@@ -60,12 +71,17 @@ enum class AppTab(val icon: ImageVector, val labelRes: Int) {
  * pontinhos, para que ação e destino sejam reconhecidos pela cor.
  */
 @Composable
-fun AppTab.accent(): Color = if (LocalDarkTheme.current) {
+fun AppTab.accent(): Color = if (LocalAppLayout.current.isModern) {
+    // No Moderno tudo fala a mesma cor: o verde-esmeralda.
+    Modern.Accent
+} else if (LocalDarkTheme.current) {
     when (this) {
         AppTab.RUNNING -> Palette.AccentRunning
         AppTab.RESTRICTED -> Palette.AccentRestricted
         AppTab.BLOCKED -> Palette.AccentBlocked
         AppTab.FROZEN -> Palette.AccentFrozen
+        AppTab.CACHE -> Palette.AccentCache
+        AppTab.CLEANUP -> Palette.AccentCleanup
         AppTab.SCHEDULE -> Palette.AccentSchedule
         AppTab.SETTINGS -> Palette.AccentSettings
     }
@@ -75,6 +91,8 @@ fun AppTab.accent(): Color = if (LocalDarkTheme.current) {
         AppTab.RESTRICTED -> Palette.LightAccentRestricted
         AppTab.BLOCKED -> Palette.LightAccentBlocked
         AppTab.FROZEN -> Palette.LightAccentFrozen
+        AppTab.CACHE -> Palette.LightAccentCache
+        AppTab.CLEANUP -> Palette.LightAccentCleanup
         AppTab.SCHEDULE -> Palette.LightAccentSchedule
         AppTab.SETTINGS -> Palette.LightAccentSettings
     }
@@ -155,12 +173,25 @@ private fun RowScope.NavItem(
     onClick: () -> Unit
 ) {
     val cor = tab.accent()
+    // No Neon a aba ativa vira uma bolha roxa acesa, com o ícone claro.
+    val neon = LocalAppLayout.current.isNeon
     val contentColor by animateColorAsState(
-        targetValue = if (selected) cor else cor.copy(alpha = 0.55f),
+        targetValue = when {
+            neon && selected -> Neon.PurpleBright
+            selected -> cor
+            else -> cor.copy(alpha = if (neon) 0.80f else 0.55f)
+        },
         label = "nav-color"
     )
+    // No Moderno a aba ativa ganha um bloco cheio, como um botão aceso.
+    val moderno = LocalAppLayout.current.isModern
     val background by animateColorAsState(
-        targetValue = if (selected) cor.copy(alpha = 0.20f) else Color.Transparent,
+        targetValue = when {
+            !selected -> Color.Transparent
+            neon -> Color.Transparent
+            moderno -> Modern.AccentDeep.copy(alpha = 0.85f)
+            else -> cor.copy(alpha = 0.20f)
+        },
         label = "nav-bg"
     )
     val interactionSource = remember { MutableInteractionSource() }
@@ -170,9 +201,24 @@ private fun RowScope.NavItem(
     Box(
         modifier = Modifier
             .weight(1f)
+            .pressFeel(interactionSource, pressedScale = 0.90f)
             .height(48.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(background)
+            .then(
+                if (neon && selected) {
+                    Modifier
+                        .background(
+                            Brush.radialGradient(
+                                listOf(Neon.Purple.copy(alpha = 0.75f), Neon.PurpleDeep.copy(alpha = 0.35f))
+                            ),
+                            RoundedCornerShape(20.dp)
+                        )
+                        .border(1.dp, Neon.PurpleBright.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
+                } else {
+                    Modifier
+                }
+            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,

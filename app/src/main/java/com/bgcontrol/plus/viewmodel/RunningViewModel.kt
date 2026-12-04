@@ -213,7 +213,7 @@ class RunningViewModel(
 
     private companion object {
         /** A aba só atualiza sozinha enquanto está aberta, então pode ser rápida. */
-        const val AUTO_REFRESH_MS = 2_500L
+        const val AUTO_REFRESH_MS = 4_000L
 
         /** Intervalo entre um cartão e o seguinte na animação de "Fechar Tudo". */
         const val CASCATA_MS = 70L

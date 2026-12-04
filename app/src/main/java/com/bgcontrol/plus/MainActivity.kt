@@ -1,6 +1,12 @@
 package com.bgcontrol.plus
 
 import android.content.Intent
+import androidx.activity.OnBackPressedCallback
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.runtime.rememberUpdatedState
+import com.bgcontrol.plus.ui.components.Haptics
+import com.bgcontrol.plus.ui.theme.neonPageEntrance
+import com.bgcontrol.plus.ui.components.rememberTapHaptic
 import android.os.Build
 import android.os.Bundle
 import android.widget.FrameLayout
@@ -53,6 +59,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.bgcontrol.plus.preferences.AppLanguage
+import com.bgcontrol.plus.preferences.AppLayout
 import com.bgcontrol.plus.preferences.AppSettings
 import com.bgcontrol.plus.quick.QuickNav
 import com.bgcontrol.plus.ui.components.AppTab
@@ -60,6 +67,8 @@ import com.bgcontrol.plus.ui.components.BottomNavBar
 import com.bgcontrol.plus.ui.components.BottomNavContent
 import com.bgcontrol.plus.ui.components.LanguageSelector
 import com.bgcontrol.plus.ui.screens.BlockedScreen
+import com.bgcontrol.plus.ui.screens.CacheScreen
+import com.bgcontrol.plus.ui.screens.cleanup.CleanupScreen
 import com.bgcontrol.plus.ui.screens.FrozenScreen
 import com.bgcontrol.plus.ui.screens.OnboardingDialog
 import com.bgcontrol.plus.ui.screens.WhatsNewDialog
@@ -102,6 +111,25 @@ class MainActivity : AppCompatActivity() {
 
         tratarIntent(intent)
 
+        // Procura versão nova em silêncio, no máximo a cada 12 horas, e some
+        // com o aviso de "atualizado" (o app já abriu).
+        com.bgcontrol.plus.update.UpdateNotifier.cancelUpdated(this)
+        lifecycleScope.launch { com.bgcontrol.plus.update.UpdateManager.autoCheck(applicationContext) }
+
+        // Vibração de toque também no voltar (botão ou gesto). As telas que
+        // tratam o voltar por conta própria têm prioridade; esta só pega o
+        // voltar que sairia do app, vibra e deixa o Android seguir normal.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (settingsState.value.hapticsEnabled) {
+                    Haptics.press(this@MainActivity, window.decorView)
+                }
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+                isEnabled = true
+            }
+        })
+
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 container.settingsRepository.settings.collect { settingsState.value = it }
@@ -118,7 +146,11 @@ class MainActivity : AppCompatActivity() {
         // A barra de vidro acompanha o interruptor da tela Aparência.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                settingsFlow.collect { vidro.isVisible = it.glassEnabled }
+                // No layout Moderno a barra é desenhada pelo Compose, com o
+                // cartão grafite e a aba ativa em verde — o vidro líquido some.
+                settingsFlow.collect {
+                    vidro.isVisible = it.glassEnabled && it.appLayout == AppLayout.GLASS
+                }
             }
         }
 
@@ -137,7 +169,10 @@ class MainActivity : AppCompatActivity() {
             BgControlTheme(
                 themeMode = settings.themeMode,
                 glassEnabled = settings.glassEnabled,
-                glassIntensity = settings.glassIntensity
+                glassIntensity = settings.glassIntensity,
+                layout = settings.appLayout,
+                haptics = settings.hapticsEnabled,
+                animations = settings.layoutAnimations
             ) {
                 ProvideAppLocale(settings.language) {
                   GlassBackground(modifier = Modifier.fillMaxSize()) {
@@ -147,7 +182,8 @@ class MainActivity : AppCompatActivity() {
                         onLanguageChange = ::trocarIdioma,
                         onOnboardingDone = ::concluirOnboarding,
                         // Sem vidro líquido, a barra é desenhada aqui dentro.
-                        drawNavBar = !settings.glassEnabled,
+                        drawNavBar = !settings.glassEnabled ||
+                            settings.appLayout != AppLayout.GLASS,
                         showOnboarding = !settings.onboardingDone,
                         // O convite da sobreposição só aparece depois da
                         // apresentação inicial, uma única vez, e some assim que
@@ -173,7 +209,10 @@ class MainActivity : AppCompatActivity() {
             BgControlTheme(
                 themeMode = settings.themeMode,
                 glassEnabled = settings.glassEnabled,
-                glassIntensity = settings.glassIntensity
+                glassIntensity = settings.glassIntensity,
+                layout = settings.appLayout,
+                haptics = settings.hapticsEnabled,
+                animations = settings.layoutAnimations
             ) {
                 ProvideAppLocale(settings.language) {
                     Box(
@@ -198,6 +237,12 @@ class MainActivity : AppCompatActivity() {
 
     /** O toque longo na bolha chega aqui e leva direto aos ajustes dela. */
     private fun tratarIntent(intent: Intent?) {
+        // Toque na notificação de versão nova: Configurações > Atualizações.
+        if (intent?.getBooleanExtra(com.bgcontrol.plus.update.UpdateNav.EXTRA_ABRIR_ATUALIZACAO, false) == true) {
+            selectedTab.value = AppTab.SETTINGS
+            com.bgcontrol.plus.update.UpdateNav.abrir.value = true
+            intent.removeExtra(com.bgcontrol.plus.update.UpdateNav.EXTRA_ABRIR_ATUALIZACAO)
+        }
         if (intent?.getBooleanExtra(QuickNav.EXTRA_ABRIR_BOLHA, false) == true) {
             selectedTab.value = AppTab.SETTINGS
             QuickNav.pedirConfiguracoesBolha()
@@ -288,12 +333,25 @@ private fun AppContent(
         pageCount = { AppTab.entries.size }
     )
 
+    // Vibração ao trocar de aba arrastando para o lado. Só conta o arraste do
+    // dedo: tocar no ícone da barra já vibra pelo próprio botão.
+    val vibrarAba by rememberUpdatedState(rememberTapHaptic())
+    var veioDeArraste by remember { mutableStateOf(false) }
+    LaunchedEffect(pagerState) {
+        pagerState.interactionSource.interactions.collect { interacao ->
+            if (interacao is DragInteraction.Start) veioDeArraste = true
+        }
+    }
+
     // O pager só assume a aba quando o gesto termina (settledPage). Usar
     // currentPage aqui fazia a animação programada brigar com o dedo do usuário
     // e a tela parava no meio do caminho entre duas abas.
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }.collect { pagina ->
-            selectedTab.value = AppTab.entries[pagina]
+            val nova = AppTab.entries[pagina]
+            if (veioDeArraste && nova != selectedTab.value) vibrarAba()
+            veioDeArraste = false
+            selectedTab.value = nova
         }
     }
     LaunchedEffect(selectedTab.value) {
@@ -325,6 +383,8 @@ private fun AppContent(
                 modifier = Modifier.fillMaxSize(),
                 pageSpacing = 8.dp
             ) { page ->
+                // Neon: cada página entra subindo de leve e acendendo.
+                Box(modifier = Modifier.fillMaxSize().neonPageEntrance()) {
                 when (AppTab.entries[page]) {
                     AppTab.RUNNING -> RunningScreen(
                         onOpenSettings = { selectedTab.value = AppTab.SETTINGS },
@@ -333,8 +393,11 @@ private fun AppContent(
                     AppTab.RESTRICTED -> RestrictedScreen(onMessage = showMessage)
                     AppTab.BLOCKED -> BlockedScreen(onMessage = showMessage)
                     AppTab.FROZEN -> FrozenScreen(onMessage = showMessage)
+                    AppTab.CACHE -> CacheScreen(onMessage = showMessage)
+                    AppTab.CLEANUP -> CleanupScreen(onMessage = showMessage)
                     AppTab.SCHEDULE -> ScheduleScreen()
                     AppTab.SETTINGS -> SettingsScreen()
+                }
                 }
             }
         }

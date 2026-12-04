@@ -87,6 +87,8 @@ object Palette {
     val AccentRestricted = Color(0xFF00DAF3)
     val AccentBlocked = Color(0xFFFFB4AB)
     val AccentFrozen = Color(0xFF8ECDFF)
+    val AccentCache = Color(0xFF9EE6A8)
+    val AccentCleanup = Color(0xFFFFB27A)
     val AccentSchedule = Color(0xFFFFD479)
     val AccentSettings = Color(0xFF9BEFFF)
 
@@ -94,6 +96,8 @@ object Palette {
     val LightAccentRestricted = Color(0xFF00616F)
     val LightAccentBlocked = Color(0xFFBA1A1A)
     val LightAccentFrozen = Color(0xFF0061A4)
+    val LightAccentCache = Color(0xFF1B6D2F)
+    val LightAccentCleanup = Color(0xFF9A4A00)
     val LightAccentSchedule = Color(0xFF8A5A00)
     val LightAccentSettings = Color(0xFF00687A)
 }

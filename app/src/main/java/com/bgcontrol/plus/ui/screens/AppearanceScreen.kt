@@ -17,6 +17,8 @@ import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +35,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import com.bgcontrol.plus.preferences.AppLayout
+import com.bgcontrol.plus.ui.theme.Modern
+import com.bgcontrol.plus.ui.theme.Neon
 import com.bgcontrol.plus.R
 import com.bgcontrol.plus.preferences.ThemeMode
 import com.bgcontrol.plus.ui.components.GlassCard
@@ -44,12 +53,18 @@ import com.bgcontrol.plus.ui.components.bottomBarContentPadding
  */
 @Composable
 fun AppearanceScreen(
+    layout: AppLayout,
+    onLayoutChange: (AppLayout) -> Unit,
     themeMode: ThemeMode,
     glassEnabled: Boolean,
     glassIntensity: Int,
     onThemeChange: (ThemeMode) -> Unit,
     onGlassChange: (Boolean) -> Unit,
     onGlassIntensityChange: (Int) -> Unit,
+    hapticsEnabled: Boolean,
+    onHapticsChange: (Boolean) -> Unit,
+    animationsEnabled: Boolean,
+    onAnimationsChange: (Boolean) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -81,6 +96,20 @@ fun AppearanceScreen(
             }
         }
 
+        // Layout primeiro: ele muda tudo, o resto são ajustes dentro dele.
+        item {
+            SectionLabel(stringResource(R.string.layout_section))
+        }
+
+        // Carrossel: o usuário gira, e o layout que ficar no meio é aplicado
+        // na hora — sem precisar de botão de confirmar.
+        item {
+            LayoutCarousel(layout = layout, onLayoutChange = onLayoutChange)
+        }
+
+        // Tema claro/escuro e o vidro só existem no layout Vidro: Moderno e
+        // Neon são sempre escuros e têm a própria superfície.
+        if (layout == AppLayout.GLASS) {
         item {
             SectionLabel(stringResource(R.string.theme_section))
         }
@@ -103,10 +132,97 @@ fun AppearanceScreen(
             )
         }
 
+        }
+
         item {
             SectionLabel(stringResource(R.string.effects_section))
         }
 
+        // Animações dos fundos e da entrada das páginas (Moderno e Neon).
+        if (layout != AppLayout.GLASS) {
+            item {
+                GlassCard(onClick = { onAnimationsChange(!animationsEnabled) }) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconBubble(
+                            icon = Icons.Rounded.Animation,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 16.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.layout_animations_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = stringResource(R.string.layout_animations_desc),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = animationsEnabled,
+                            onCheckedChange = onAnimationsChange,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
+                                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        // Vibração curta e animação de "afundar" ao tocar — vale nos dois layouts.
+        item {
+            GlassCard(onClick = { onHapticsChange(!hapticsEnabled) }) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconBubble(
+                        icon = Icons.Rounded.Vibration,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 16.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.haptics_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = stringResource(R.string.haptics_desc),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = hapticsEnabled,
+                        onCheckedChange = onHapticsChange,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                            checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
+                            uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                        )
+                    )
+                }
+            }
+        }
+
+        if (layout == AppLayout.GLASS) {
         item {
             GlassCard(onClick = { onGlassChange(!glassEnabled) }) {
                 Row(
@@ -182,6 +298,7 @@ fun AppearanceScreen(
                     )
                 }
             }
+        }
         }
     }
 }

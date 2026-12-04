@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import com.bgcontrol.plus.preferences.AppLayout
 import com.bgcontrol.plus.preferences.ThemeMode
 
 private val DarkColors = darkColorScheme(
@@ -87,10 +88,21 @@ fun BgControlTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
     glassEnabled: Boolean = true,
     glassIntensity: Int = 65,
+    layout: AppLayout = AppLayout.GLASS,
+    haptics: Boolean = true,
+    animations: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val dark = themeMode == ThemeMode.DARK
-    val colors = if (dark) DarkColors else LightColors
+    // Moderno e Neon são sempre escuros: os fundos deles não têm versão clara.
+    val moderno = layout.isModern
+    val neon = layout.isNeon
+    val dark = moderno || neon || themeMode == ThemeMode.DARK
+    val colors = when {
+        neon -> NeonColors
+        moderno -> ModernColors
+        dark -> DarkColors
+        else -> LightColors
+    }
 
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -111,10 +123,57 @@ fun BgControlTheme(
             enabled = glassEnabled,
             intensity = glassIntensity,
             darkTheme = dark,
+            layout = layout,
+            haptics = haptics,
+            animations = animations,
             content = content
         )
     }
 }
+
+/**
+ * Paleta do Moderno: a mesma estrutura do escuro, com destaque esmeralda e
+ * superfícies grafite.
+ */
+private val ModernColors = DarkColors.copy(
+    primary = Modern.Accent,
+    onPrimary = Modern.OnAccent,
+    primaryContainer = Modern.AccentDeep,
+    onPrimaryContainer = androidx.compose.ui.graphics.Color.White,
+    secondary = Modern.Accent,
+    secondaryContainer = Modern.AccentDeep,
+    tertiaryContainer = Modern.Accent,
+    surfaceTint = Modern.Accent,
+    background = Modern.SkyBottom,
+    surface = Modern.Card,
+    surfaceContainerLowest = Modern.Card,
+    surfaceContainerLow = Modern.Card,
+    surfaceContainer = Modern.Card,
+    surfaceContainerHigh = Modern.CardHigh,
+    surfaceContainerHighest = Modern.CardHighest,
+    outline = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.18f),
+    outlineVariant = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.08f)
+)
+
+/** Paleta do Neon: roxo como destaque, ciano de apoio, superfícies azul-violeta. */
+private val NeonColors = DarkColors.copy(
+    primary = Neon.Purple,
+    onPrimary = Neon.OnPurple,
+    primaryContainer = Neon.PurpleDeep,
+    onPrimaryContainer = androidx.compose.ui.graphics.Color.White,
+    secondary = Neon.Cyan,
+    secondaryContainer = Neon.PurpleDeep,
+    surfaceTint = Neon.Purple,
+    background = Neon.SkyBottom,
+    surface = Neon.Card,
+    surfaceContainerLowest = Neon.CardLow,
+    surfaceContainerLow = Neon.CardLow,
+    surfaceContainer = Neon.Card,
+    surfaceContainerHigh = Neon.CardHigh,
+    surfaceContainerHighest = Neon.CardHighest,
+    outline = Neon.PurpleBright.copy(alpha = 0.35f),
+    outlineVariant = Neon.PurpleBright.copy(alpha = 0.14f)
+)
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this

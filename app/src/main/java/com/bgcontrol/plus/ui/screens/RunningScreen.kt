@@ -24,6 +24,19 @@ import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.ViewInAr
+import com.bgcontrol.plus.ui.components.NeonAppIcon
+import com.bgcontrol.plus.ui.components.NeonProgressBar
+import com.bgcontrol.plus.ui.components.NeonRamRing
+import com.bgcontrol.plus.ui.components.NeonSegmented
+import com.bgcontrol.plus.ui.components.NeonStatTile
+import com.bgcontrol.plus.ui.components.NeonSystemBadge
+import com.bgcontrol.plus.ui.components.NeonValuePill
+import com.bgcontrol.plus.ui.components.RamIcon
+import com.bgcontrol.plus.ui.components.isNeonLayout
+import com.bgcontrol.plus.ui.components.rememberDeviceRam
+import com.bgcontrol.plus.ui.components.rememberIsSystemApp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -80,6 +93,7 @@ fun RunningScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val neon = isNeonLayout()
 
     var avisoSistema by remember { mutableStateOf(false) }
 
@@ -151,7 +165,61 @@ fun RunningScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item {
+            if (neon) {
+                // Neon: cabeçalho sozinho, botões lado a lado e os três
+                // cartões de números — como na tela de referência.
+                item {
+                    ScreenHeader(
+                        title = stringResource(R.string.running_title),
+                        subtitle = stringResource(R.string.running_subtitle, state.apps.size),
+                        contentPadding = PaddingValues(bottom = 4.dp)
+                    )
+                }
+                item {
+                    NeonSegmented(
+                        leftText = stringResource(R.string.neon_apps_segment),
+                        leftIcon = Icons.Rounded.ViewInAr,
+                        rightText = stringResource(R.string.neon_system_segment),
+                        rightIcon = Icons.Rounded.Android,
+                        rightSelected = state.showSystemApps,
+                        onLeft = { viewModel.setShowSystemApps(false) },
+                        onRight = { if (!state.showSystemApps) avisoSistema = true }
+                    )
+                }
+                item {
+                    val ram by rememberDeviceRam()
+                    val medidos = state.apps.mapNotNull { it.memoryBytes }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        NeonStatTile(
+                            value = state.apps.size.toString(),
+                            label = stringResource(R.string.neon_processes),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Memory,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(30.dp)
+                            )
+                        }
+                        NeonStatTile(
+                            value = if (medidos.isEmpty()) {
+                                stringResource(R.string.not_available)
+                            } else {
+                                Formatters.memory(context, medidos.sum())
+                            },
+                            label = stringResource(R.string.neon_in_use),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            RamIcon(tint = MaterialTheme.colorScheme.onSurface)
+                        }
+                        NeonRamRing(
+                            fraction = ram?.fraction,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            } else item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -219,6 +287,7 @@ fun RunningScreen(
             items(state.apps, key = { it.packageName }) { app ->
                 RunningAppCard(
                     modifier = Modifier.animateItem(),
+                    neon = neon,
                     app = app,
                     memoryLabel = Formatters.memory(context, app.memoryBytes),
                     onStop = { viewModel.stopSingle(app.packageName) },
@@ -248,6 +317,7 @@ fun RunningScreen(
 @Composable
 private fun RunningAppCard(
     modifier: Modifier = Modifier,
+    neon: Boolean = false,
     app: RunningAppInfo,
     memoryLabel: String,
     onStop: () -> Unit,
@@ -264,6 +334,27 @@ private fun RunningAppCard(
         alto -> MaterialTheme.colorScheme.error
         app.isForeground -> MaterialTheme.colorScheme.tertiaryContainer
         else -> MaterialTheme.colorScheme.primaryContainer
+    }
+
+    if (neon) {
+        NeonRunningCard(
+            modifier = modifier,
+            app = app,
+            memoryLabel = memoryLabel,
+            progress = progress,
+            menu = {
+                RunningMenu(
+                    expanded = menuOpen,
+                    onExpand = { menuOpen = true },
+                    onDismiss = { menuOpen = false },
+                    onStop = onStop,
+                    onBlock = onBlock,
+                    onRestrict = onRestrict,
+                    onFreeze = onFreeze
+                )
+            }
+        )
+        return
     }
 
     GlassCard(modifier = modifier) {
@@ -378,6 +469,108 @@ private fun RunningAppCard(
 
             Spacer(Modifier.height(10.dp))
             MetricBar(progress = progress, color = accent)
+        }
+    }
+}
+
+/**
+ * Cartão do Neon: ícone num quadrado de vidro, nome, selo "App do sistema"
+ * em linha própria, pacote, pílula com a memória, menu e a barra roxa.
+ */
+@Composable
+private fun NeonRunningCard(
+    modifier: Modifier,
+    app: RunningAppInfo,
+    memoryLabel: String,
+    progress: Float,
+    menu: @Composable () -> Unit
+) {
+    val doSistema = rememberIsSystemApp(app.packageName)
+    GlassCard(modifier = modifier) {
+        Column(modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 14.dp, bottom = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                NeonAppIcon(packageName = app.packageName)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 14.dp, end = 8.dp)
+                ) {
+                    Text(
+                        text = app.appName,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (doSistema) NeonSystemBadge(modifier = Modifier.padding(top = 2.dp))
+                    Text(
+                        text = app.packageName,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+                NeonValuePill(text = memoryLabel)
+                menu()
+            }
+            NeonProgressBar(
+                progress = progress,
+                modifier = Modifier.padding(start = 70.dp, end = 10.dp, top = 12.dp)
+            )
+        }
+    }
+}
+
+/** Menu de três pontinhos com as ações do app (mesmo do cartão normal). */
+@Composable
+private fun RunningMenu(
+    expanded: Boolean,
+    onExpand: () -> Unit,
+    onDismiss: () -> Unit,
+    onStop: () -> Unit,
+    onBlock: () -> Unit,
+    onRestrict: () -> Unit,
+    onFreeze: () -> Unit
+) {
+    Box {
+        IconButton(onClick = onExpand) {
+            Icon(
+                imageVector = Icons.Rounded.MoreVert,
+                contentDescription = stringResource(R.string.more_options),
+                tint = MaterialTheme.colorScheme.onSurface
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.stop_app)) },
+                leadingIcon = {
+                    Icon(Icons.Rounded.PowerSettingsNew, null, tint = AppTab.RUNNING.accent())
+                },
+                onClick = { onDismiss(); onStop() }
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.block_app)) },
+                leadingIcon = {
+                    Icon(Icons.Rounded.Block, null, tint = AppTab.BLOCKED.accent())
+                },
+                onClick = { onDismiss(); onBlock() }
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.restrict_app)) },
+                leadingIcon = {
+                    Icon(Icons.Rounded.Shield, null, tint = AppTab.RESTRICTED.accent())
+                },
+                onClick = { onDismiss(); onRestrict() }
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.freeze_app)) },
+                leadingIcon = {
+                    Icon(Icons.Rounded.AcUnit, null, tint = AppTab.FROZEN.accent())
+                },
+                onClick = { onDismiss(); onFreeze() }
+            )
         }
     }
 }

@@ -62,6 +62,28 @@ object AppViewModelFactories {
         initializer { FrozenViewModel(application = app()) }
     }
 
+    val cache: ViewModelProvider.Factory = viewModelFactory {
+        initializer {
+            val app = app()
+            CacheViewModel(
+                application = app,
+                repository = app.container.cacheRepository,
+                monitor = app.container.appMonitor,
+                settingsRepository = app.container.settingsRepository
+            )
+        }
+    }
+
+    val cleanup: ViewModelProvider.Factory = viewModelFactory {
+        initializer {
+            val app = app()
+            CleanupViewModel(
+                application = app,
+                repository = app.container.cleanupRepository
+            )
+        }
+    }
+
     val settings: ViewModelProvider.Factory = viewModelFactory {
         initializer {
             val app = app()

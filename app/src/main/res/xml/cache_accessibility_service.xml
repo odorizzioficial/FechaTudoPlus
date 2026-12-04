@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Só lê a tela das Configurações durante a limpeza de cache dos apps
+     selecionados. Ligado e desligado pelo próprio app via Shizuku.
+     Os botões de volume só são observados durante a limpeza, para o atalho
+     de emergência que para tudo. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows|flagRequestFilterKeyEvents"
+    android:canRetrieveWindowContent="true"
+    android:canRequestFilterKeyEvents="true"
+    android:canPerformGestures="false"
+    android:notificationTimeout="100"
+    android:description="@string/cache_accessibility_description" />

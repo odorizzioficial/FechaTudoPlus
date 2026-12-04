@@ -69,7 +69,9 @@ class ShizukuManager(private val context: Context) {
         .daemon(false)
         .processNameSuffix("shell")
         .debuggable(false)
-        .version(1)
+        // 2: serviço ganhou openFile (miniaturas de Android/data). Mudar a versão
+        // faz o Shizuku trocar o processo antigo pelo novo.
+        .version(2)
 
     /** Quantas tentativas de reconexão já fizemos nesta sessão. */
     private var tentativasReconexao = 0
@@ -239,6 +241,17 @@ class ShizukuManager(private val context: Context) {
         } catch (t: Throwable) {
             Log.w(TAG, "Falha ao executar comando", t)
             userService = null
+            null
+        }
+    }
+
+    /** Abre um arquivo só para leitura com o acesso do shell. Null se não der. */
+    suspend fun openFile(path: String): android.os.ParcelFileDescriptor? = withContext(Dispatchers.IO) {
+        val service = ensureService() ?: return@withContext null
+        try {
+            service.openFile(path)
+        } catch (t: Throwable) {
+            Log.w(TAG, "Falha ao abrir arquivo", t)
             null
         }
     }

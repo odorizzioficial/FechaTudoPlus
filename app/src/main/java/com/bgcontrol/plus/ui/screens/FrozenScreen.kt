@@ -38,6 +38,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bgcontrol.plus.R
+import com.bgcontrol.plus.ui.components.NeonEmptyIllustration
+import com.bgcontrol.plus.ui.components.NeonIllustration
+import com.bgcontrol.plus.ui.components.isNeonLayout
 import com.bgcontrol.plus.data.entities.FrozenAppEntity
 import com.bgcontrol.plus.ui.components.AppIconTile
 import com.bgcontrol.plus.ui.components.AppTab
@@ -144,6 +147,12 @@ fun FrozenScreen(
                             verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
+                            if (isNeonLayout()) {
+                                NeonEmptyIllustration(
+                                    kind = NeonIllustration.ICE_CUBE,
+                                    modifier = Modifier.padding(bottom = 12.dp)
+                                )
+                            }
                             Text(
                                 text = stringResource(R.string.frozen_empty_title),
                                 style = MaterialTheme.typography.titleLarge,

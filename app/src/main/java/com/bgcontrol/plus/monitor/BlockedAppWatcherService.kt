@@ -51,6 +51,8 @@ class BlockedAppWatcherService : Service() {
      * Ver o comentário completo em [tick].
      */
     private val jaEstiveAberto = mutableSetOf<String>()
+    /** Quando cada app bloqueado em primeiro plano teve o processo confirmado. */
+    private val confirmadoEm = HashMap<String, Long>()
 
     /**
      * Pacote bloqueado -> instante em que foi visto saindo de primeiro plano
@@ -112,6 +114,7 @@ class BlockedAppWatcherService : Service() {
         if (blocked.isEmpty()) {
             ultimaAcao.clear()
             jaEstiveAberto.clear()
+            confirmadoEm.clear()
             momentoSaida.clear()
             ultimaLeituraForeground = null
             return IDLE_INTERVAL_MS
@@ -157,9 +160,17 @@ class BlockedAppWatcherService : Service() {
                 // verdade. Sem essa checagem, o vigia nunca perceberia a
                 // saída nesse cenário específico, porque pra ele nunca
                 // houve saída nenhuma.
-                if (monitor.memoryOf(pkg) == null) {
-                    jaEstiveAberto.remove(pkg)
-                    continue
+                // Ler a tabela de processos custa um shell inteiro; com o app
+                // confirmado há pouco, basta a leitura de primeiro plano.
+                val confirmadoHaPouco = pkg in jaEstiveAberto &&
+                    now - (confirmadoEm[pkg] ?: 0L) < CONFIRMACAO_MS
+                if (!confirmadoHaPouco) {
+                    if (monitor.memoryOf(pkg) == null) {
+                        jaEstiveAberto.remove(pkg)
+                        confirmadoEm.remove(pkg)
+                        continue
+                    }
+                    confirmadoEm[pkg] = now
                 }
                 // Confirmado em primeiro plano de verdade: zera o histórico
                 // de encerramento e marca que ele de fato abriu, para que
@@ -294,7 +305,10 @@ class BlockedAppWatcherService : Service() {
         const val ACTION_STOP = "com.bgcontrol.plus.STOP_WATCHER"
 
         /** Ritmo enquanto um app bloqueado está aberto: encerra assim que ele sai. */
-        private const val FAST_INTERVAL_MS = 200L
+        private const val FAST_INTERVAL_MS = 350L
+
+        /** Por quanto tempo uma confirmação de processo vivo vale. */
+        private const val CONFIRMACAO_MS = 2_500L
 
         /** Ritmo quando nenhum app bloqueado está em uso. */
         private const val IDLE_INTERVAL_MS = 4_000L

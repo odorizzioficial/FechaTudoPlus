@@ -1,5 +1,8 @@
 package com.bgcontrol.plus.ui.components
 
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -31,8 +34,10 @@ fun ActionPill(
     modifier: Modifier = Modifier,
     contentDescription: String? = null
 ) {
+    val toque = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
+            .pressFeel(toque)
             .glassSurface(
                 shape = CircleShape,
                 tint = color,
@@ -40,7 +45,11 @@ fun ActionPill(
                 borderAlpha = 0.30f,
                 accent = true
             )
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = toque,
+                indication = LocalIndication.current,
+                onClick = onClick
+            )
             .height(34.dp)
             .padding(start = 14.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

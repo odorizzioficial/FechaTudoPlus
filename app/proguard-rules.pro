@@ -7,3 +7,4 @@
 -dontwarn com.example.liquidglass.**
 
 -keep class com.bgcontrol.plus.qs.CloseAllTileService { *; }
+-keep class com.bgcontrol.plus.cache.CacheAccessibilityService { *; }

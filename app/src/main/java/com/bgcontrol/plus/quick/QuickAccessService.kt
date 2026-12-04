@@ -178,8 +178,14 @@ class QuickAccessService : Service() {
     private fun observarPrimeiroPlano() {
         vigiaPrimeiroPlano?.cancel()
         vigiaPrimeiroPlano = scope.launch {
+            val energia = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
             while (isActive) {
                 val prefs = prefsAtuais
+                // Tela apagada: nenhum app muda de lugar, não precisa ler nada.
+                if (!energia.isInteractive) {
+                    delay(INTERVALO_PARADO_MS)
+                    continue
+                }
                 if (prefs.bubbleEnabled) {
                     val atual = app.container.appMonitor.currentForegroundPackage()
                     // O próprio app não entra mais nesta conta: a bolha precisa

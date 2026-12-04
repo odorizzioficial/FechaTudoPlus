@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bgcontrol.plus.R
+import com.bgcontrol.plus.ui.components.NeonIllustration
 import com.bgcontrol.plus.data.entities.ScheduleAppEntity
 import com.bgcontrol.plus.data.entities.ScheduleGroupEntity
 import com.bgcontrol.plus.data.entities.ScheduleMode
@@ -155,7 +156,8 @@ fun ScheduleScreen(
                 item {
                     EmptyState(
                         title = stringResource(R.string.schedule_empty_title),
-                        description = stringResource(R.string.schedule_empty_description)
+                        description = stringResource(R.string.schedule_empty_description),
+                        illustration = NeonIllustration.CALENDAR
                     )
                 }
             }

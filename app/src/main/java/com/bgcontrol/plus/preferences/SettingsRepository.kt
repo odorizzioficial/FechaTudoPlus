@@ -14,6 +14,34 @@ import kotlinx.coroutines.flow.map
 
 enum class ThemeMode { DARK, LIGHT }
 
+/**
+ * Layout visual do app, escolhido em Aparência. Os dois mantêm as mesmas
+ * fontes e a mesma posição dos textos; muda a roupa das superfícies.
+ *  - GLASS: o vidro de sempre.
+ *  - MODERN: fundo escuro com brilho roxo pulsando, cartões escuros com
+ *    borda fina e destaque roxo suave. Sempre escuro.
+ *  - NEON (padrão): azul-marinho com faixas de luz roxa e azul em movimento, cartões
+ *    de vidro escuro com borda lilás e botões roxos com brilho. Sempre escuro.
+ * Valores antigos gravados (como os layouts noturnos de teste) caem no padrão.
+ */
+enum class AppLayout { GLASS, MODERN, NEON }
+
+/**
+ * Atalho de emergência para parar a limpeza de cache dos apps selecionados
+ * (a que abre a tela de cada app). Funciona por cima das Configurações,
+ * pelos botões físicos, enquanto a limpeza estiver rodando.
+ */
+enum class CancelShortcut {
+    /** Segurar Volume + e Volume − juntos. */
+    VOLUME_BOTH,
+    /** Segurar só o Volume −. */
+    HOLD_VOLUME_DOWN,
+    /** Segurar só o Volume +. */
+    HOLD_VOLUME_UP,
+    /** Sem atalho: só o botão flutuante Parar. */
+    OFF
+}
+
 /** Idiomas suportados. A tag vazia significa "seguir o sistema". */
 enum class AppLanguage(val tag: String, val displayName: String, val flag: String) {
     PT_BR("pt-BR", "Português (Brasil)", "\uD83C\uDDE7\uD83C\uDDF7"),
@@ -87,7 +115,14 @@ data class AppSettings(
     val bubbleX: Int = 0,
     val bubbleY: Int = 300,
     /** True depois que o convite de sobreposição já foi mostrado uma vez. */
-    val overlayPromptShown: Boolean = false
+    val overlayPromptShown: Boolean = false,
+    val cancelShortcut: CancelShortcut = CancelShortcut.VOLUME_BOTH,
+    /** Neon é o padrão desde a 1.9.9; quem escolheu outro continua com ele. */
+    val appLayout: AppLayout = AppLayout.NEON,
+    /** Vibração curta ao tocar em botões e cartões. */
+    val hapticsEnabled: Boolean = true,
+    /** Fundos animados e entrada das páginas; desligar alivia celulares fracos. */
+    val layoutAnimations: Boolean = true
 )
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -118,6 +153,10 @@ class SettingsRepository(private val context: Context) {
         val BUBBLE_X = intPreferencesKey("bubble_x")
         val BUBBLE_Y = intPreferencesKey("bubble_y")
         val OVERLAY_PROMPT = booleanPreferencesKey("overlay_prompt_shown")
+        val CANCEL_SHORTCUT = stringPreferencesKey("cache_cancel_shortcut")
+        val APP_LAYOUT = stringPreferencesKey("app_layout")
+        val HAPTICS = booleanPreferencesKey("haptics_enabled")
+        val LAYOUT_ANIMATIONS = booleanPreferencesKey("layout_animations")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -141,7 +180,15 @@ class SettingsRepository(private val context: Context) {
             bubbleSize = (prefs[Keys.BUBBLE_SIZE] ?: 56).coerceIn(36, 96),
             bubbleX = prefs[Keys.BUBBLE_X] ?: 0,
             bubbleY = prefs[Keys.BUBBLE_Y] ?: 300,
-            overlayPromptShown = prefs[Keys.OVERLAY_PROMPT] ?: false
+            overlayPromptShown = prefs[Keys.OVERLAY_PROMPT] ?: false,
+            cancelShortcut = runCatching {
+                CancelShortcut.valueOf(prefs[Keys.CANCEL_SHORTCUT] ?: CancelShortcut.VOLUME_BOTH.name)
+            }.getOrDefault(CancelShortcut.VOLUME_BOTH),
+            appLayout = runCatching {
+                AppLayout.valueOf(prefs[Keys.APP_LAYOUT] ?: AppLayout.NEON.name)
+            }.getOrDefault(AppLayout.NEON),
+            hapticsEnabled = prefs[Keys.HAPTICS] ?: true,
+            layoutAnimations = prefs[Keys.LAYOUT_ANIMATIONS] ?: true
         )
     }
 
@@ -204,6 +251,18 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setQuickTileAdded(added: Boolean) =
         context.dataStore.edit { it[Keys.QUICK_TILE_ADDED] = added }.let { }
+
+    suspend fun setLayoutAnimations(enabled: Boolean) =
+        context.dataStore.edit { it[Keys.LAYOUT_ANIMATIONS] = enabled }.let { }
+
+    suspend fun setHapticsEnabled(enabled: Boolean) =
+        context.dataStore.edit { it[Keys.HAPTICS] = enabled }.let { }
+
+    suspend fun setAppLayout(layout: AppLayout) =
+        context.dataStore.edit { it[Keys.APP_LAYOUT] = layout.name }.let { }
+
+    suspend fun setCancelShortcut(shortcut: CancelShortcut) =
+        context.dataStore.edit { it[Keys.CANCEL_SHORTCUT] = shortcut.name }.let { }
 
     suspend fun setBatteryDialogShown(shown: Boolean) =
         context.dataStore.edit { it[Keys.BATTERY_DIALOG] = shown }.let { }

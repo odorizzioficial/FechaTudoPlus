@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import com.bgcontrol.plus.preferences.AppLayout
 
 /**
  * Camadas de vidro do "Kinetic Utility".
@@ -58,12 +59,18 @@ fun ProvideGlass(
     enabled: Boolean,
     intensity: Int,
     darkTheme: Boolean,
+    layout: AppLayout = AppLayout.GLASS,
+    haptics: Boolean = true,
+    animations: Boolean = true,
     content: @Composable () -> Unit
 ) {
     CompositionLocalProvider(
+        LocalLayoutAnimations provides animations,
         LocalGlassEnabled provides enabled,
         LocalGlassIntensity provides intensity.coerceIn(0, 100),
         LocalDarkTheme provides darkTheme,
+        LocalAppLayout provides layout,
+        com.bgcontrol.plus.ui.components.LocalHapticsEnabled provides haptics,
         content = content
     )
 }
@@ -92,6 +99,14 @@ fun Modifier.glassSurface(
     borderAlpha: Float = 0.16f,
     accent: Boolean = false
 ): Modifier {
+    // Neon: vidro escuro com borda lilás e brilho nos destaques.
+    if (LocalAppLayout.current.isNeon) {
+        return neonSurface(shape = shape, tint = tint, destaque = accent)
+    }
+    // Layout Moderno: mesmo lugar, outra roupa — cartão grafite e borda fina.
+    if (LocalAppLayout.current.isModern) {
+        return modernSurface(shape = shape, tint = tint, destaque = accent)
+    }
     val comVidro = LocalGlassEnabled.current
     val escuro = LocalDarkTheme.current
     val fator = if (comVidro) LocalGlassIntensity.current / 100f else 0f
@@ -175,7 +190,11 @@ fun Modifier.glassInner(shape: Shape): Modifier = glassSurface(
  * ilegíveis, e ler a lista importa mais que o efeito.
  */
 @Composable
-fun glassContainerColor(): Color = if (LocalDarkTheme.current) {
+fun glassContainerColor(): Color = if (LocalAppLayout.current.isNeon) {
+    Neon.CardHigh
+} else if (LocalAppLayout.current.isModern) {
+    Modern.CardHigh
+} else if (LocalDarkTheme.current) {
     MaterialTheme.colorScheme.surfaceContainerHigh
 } else {
     MaterialTheme.colorScheme.surfaceContainerLowest
@@ -190,6 +209,23 @@ fun GlassBackground(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
+    // O conteúdo fica sempre no mesmo lugar, e só a camada de fundo muda com o
+    // layout. Antes cada layout embrulhava o conteúdo de um jeito diferente, e
+    // trocar de layout recriava a tela inteira (a Aparência fechava sozinha).
+    Box(modifier = modifier) {
+        val layout = LocalAppLayout.current
+        when {
+            layout.isNeon -> NeonBackdrop(Modifier.matchParentSize())
+            layout.isModern -> ModernBackdrop(Modifier.matchParentSize())
+            else -> GlassBackdrop(Modifier.matchParentSize())
+        }
+        content()
+    }
+}
+
+/** Fundo do layout Vidro: base neutra com dois brilhos difusos. */
+@Composable
+private fun GlassBackdrop(modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     // Os brilhos servem para o vidro ter o que revelar. No claro eles precisam
     // ser bem mais discretos, senão a tela vira uma mancha lavada.
@@ -223,6 +259,5 @@ fun GlassBackground(
                     )
                 )
         )
-        content()
     }
 }

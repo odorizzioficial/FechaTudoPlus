@@ -57,15 +57,21 @@ fun LimitationCard(
 fun EmptyState(
     title: String,
     description: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Desenho mostrado acima do título — só no layout Neon. */
+    illustration: com.bgcontrol.plus.ui.components.NeonIllustration? = null
 ) {
+    val neon = com.bgcontrol.plus.ui.components.isNeonLayout()
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 48.dp, horizontal = 8.dp),
+            .padding(vertical = if (neon && illustration != null) 16.dp else 48.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        if (neon && illustration != null) {
+            com.bgcontrol.plus.ui.components.NeonEmptyIllustration(kind = illustration)
+        }
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,
